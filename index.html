@@ -1,0 +1,961 @@
+<!DOCTYPE html>
+<html lang="it">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
+    />
+    <title>Blackjack Pro Trainer</title>
+    <style>
+      /* --- CSS VARIABLES & THEME --- */
+      :root {
+        --bg-color: #121212;
+        --surface-color: #1e1e1e;
+        --text-color: #e0e0e0;
+        --text-muted: #a0a0a0;
+
+        --card-bg: #ffffff;
+        --card-text: #000000;
+
+        --primary: #4caf50; /* Green / Hit / Correct */
+        --danger: #f44336; /* Red / Stand / Wrong */
+        --accent: #2196f3; /* Blue / Double */
+        --warning: #ff9800; /* Orange / Split */
+
+        --shadow: 0 4px 6px rgba(0, 0, 0, 0.3);
+        --radius: 12px;
+        --font-main: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto,
+          Helvetica, Arial, sans-serif;
+      }
+
+      [data-theme="light"] {
+        --bg-color: #f5f5f5;
+        --surface-color: #ffffff;
+        --text-color: #212121;
+        --text-muted: #666666;
+        --shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+      }
+
+      /* --- RESET & BASE --- */
+      * {
+        box-sizing: border-box;
+        margin: 0;
+        padding: 0;
+        user-select: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body {
+        background-color: var(--bg-color);
+        color: var(--text-color);
+        font-family: var(--font-main);
+        height: 100vh;
+        display: flex;
+        flex-direction: column;
+        overflow: hidden;
+        transition: background-color 0.3s, color 0.3s;
+      }
+
+      /* --- LAYOUT UTILS --- */
+      .hidden {
+        display: none !important;
+      }
+      .container {
+        width: 100%;
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 1rem;
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+      }
+      .row {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        margin-bottom: 1rem;
+      }
+
+      /* --- HEADER & NAV --- */
+      header {
+        padding: 1rem;
+        background-color: var(--surface-color);
+        box-shadow: var(--shadow);
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        z-index: 10;
+      }
+      h1 {
+        font-size: 1.2rem;
+        font-weight: 700;
+        letter-spacing: 0.5px;
+      }
+      .nav-switch {
+        display: flex;
+        background: var(--bg-color);
+        border-radius: 20px;
+        padding: 4px;
+      }
+      .nav-btn {
+        padding: 6px 12px;
+        border-radius: 16px;
+        border: none;
+        background: transparent;
+        color: var(--text-muted);
+        cursor: pointer;
+        font-size: 0.85rem;
+        font-weight: 600;
+        transition: all 0.2s;
+      }
+      .nav-btn.active {
+        background: var(--surface-color);
+        color: var(--text-color);
+        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+      }
+
+      .theme-toggle {
+        background: none;
+        border: none;
+        cursor: pointer;
+        font-size: 1.2rem;
+        color: var(--text-color);
+      }
+
+      /* --- CARDS (CSS ONLY) --- */
+      .card-area {
+        display: flex;
+        justify-content: center;
+        gap: 10px;
+        min-height: 160px;
+        align-items: center;
+        perspective: 1000px;
+      }
+      .card {
+        width: 80px;
+        height: 120px;
+        background-color: var(--card-bg);
+        color: var(--card-text);
+        border-radius: 8px;
+        position: relative;
+        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4);
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
+        padding: 6px;
+        font-weight: bold;
+        font-size: 1.2rem;
+        transition: transform 0.3s;
+        animation: deal 0.4s ease-out;
+      }
+      @keyframes deal {
+        from {
+          transform: translateY(-50px) scale(0.8);
+          opacity: 0;
+        }
+        to {
+          transform: translateY(0) scale(1);
+          opacity: 1;
+        }
+      }
+
+      .card.red {
+        color: #d32f2f;
+      }
+      .card.black {
+        color: #212121;
+      }
+      .card .top-left {
+        font-size: 1rem;
+        line-height: 1;
+        text-align: left;
+      }
+      .card .center-suit {
+        font-size: 2.5rem;
+        position: absolute;
+        top: 50%;
+        left: 50%;
+        transform: translate(-50%, -50%);
+        opacity: 0.2;
+      }
+      .card .bottom-right {
+        font-size: 1rem;
+        line-height: 1;
+        text-align: right;
+        transform: rotate(180deg);
+      }
+
+      /* --- CONTROLS & INPUTS --- */
+      .settings-panel {
+        background: var(--surface-color);
+        padding: 1rem;
+        border-radius: var(--radius);
+        margin-bottom: 1rem;
+        font-size: 0.9rem;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 1rem;
+        align-items: center;
+        justify-content: center;
+      }
+      select,
+      input[type="range"] {
+        background: var(--bg-color);
+        color: var(--text-color);
+        border: 1px solid #444;
+        padding: 6px;
+        border-radius: 4px;
+      }
+
+      /* --- GAMEPLAY BUTTONS --- */
+      .game-controls {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+        margin-top: auto;
+      }
+      @media (min-width: 600px) {
+        .game-controls {
+          grid-template-columns: repeat(4, 1fr);
+        }
+      }
+
+      .btn {
+        border: none;
+        padding: 16px;
+        border-radius: var(--radius);
+        font-size: 1rem;
+        font-weight: 700;
+        cursor: pointer;
+        color: white;
+        transition: transform 0.1s, filter 0.2s;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-direction: column;
+      }
+      .btn:active {
+        transform: scale(0.96);
+      }
+      .btn:disabled {
+        opacity: 0.3;
+        cursor: not-allowed;
+        filter: grayscale(100%);
+      }
+
+      .btn-hit {
+        background-color: var(--primary);
+      }
+      .btn-stand {
+        background-color: var(--danger);
+      }
+      .btn-double {
+        background-color: var(--accent);
+      }
+      .btn-split {
+        background-color: var(--warning);
+        color: #000;
+      }
+
+      .btn-start {
+        background-color: var(--primary);
+        width: 100%;
+        margin-top: 1rem;
+      }
+      .btn-count-submit {
+        background-color: var(--accent);
+        width: 100%;
+        margin-top: 1rem;
+      }
+
+      /* --- FEEDBACK --- */
+      .feedback-overlay {
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        pointer-events: none;
+        z-index: 100;
+        opacity: 0;
+        transition: opacity 0.2s;
+      }
+      .feedback-correct {
+        background-color: rgba(76, 175, 80, 0.2);
+      }
+      .feedback-wrong {
+        background-color: rgba(244, 67, 54, 0.2);
+      }
+
+      .message-box {
+        text-align: center;
+        margin-top: 1rem;
+        min-height: 1.5rem;
+        font-weight: 600;
+      }
+      .text-correct {
+        color: var(--primary);
+      }
+      .text-wrong {
+        color: var(--danger);
+      }
+
+      /* Streak Counter */
+      .streak-pill {
+        background: var(--surface-color);
+        padding: 4px 12px;
+        border-radius: 12px;
+        font-size: 0.8rem;
+        border: 1px solid #333;
+      }
+
+      /* Shake Animation */
+      .shake {
+        animation: shake 0.5s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+      }
+      @keyframes shake {
+        10%,
+        90% {
+          transform: translate3d(-1px, 0, 0);
+        }
+        20%,
+        80% {
+          transform: translate3d(2px, 0, 0);
+        }
+        30%,
+        50%,
+        70% {
+          transform: translate3d(-4px, 0, 0);
+        }
+        40%,
+        60% {
+          transform: translate3d(4px, 0, 0);
+        }
+      }
+
+      /* Counting Specific */
+      #count-input-area {
+        text-align: center;
+      }
+      #count-input {
+        font-size: 2rem;
+        width: 120px;
+        text-align: center;
+        margin: 1rem 0;
+        background: var(--bg-color);
+        border: 2px solid var(--accent);
+        color: var(--text-color);
+        border-radius: 8px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="feedback-overlay" class="feedback-overlay"></div>
+
+    <header>
+      <h1>BJ PRO TRAINER</h1>
+      <div class="nav-switch">
+        <button class="nav-btn active" onclick="app.switchModule('strategy')">
+          Strategy
+        </button>
+        <button class="nav-btn" onclick="app.switchModule('counting')">
+          Counting
+        </button>
+      </div>
+      <button class="theme-toggle" onclick="app.toggleTheme()">◑</button>
+    </header>
+
+    <main class="container">
+      <section id="strategy-view">
+        <div class="settings-panel">
+          <label
+            >Ruleset:
+            <select id="strategy-rules" onchange="strategyTrainer.reset()">
+              <option value="US">American</option>
+              <option value="EU">European</option>
+            </select>
+          </label>
+          <div class="streak-pill">
+            Streak: <span id="streak-count">0</span>
+          </div>
+        </div>
+
+        <div
+          style="
+            text-align: center;
+            margin-bottom: 10px;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+          "
+        >
+          DEALER
+        </div>
+        <div class="card-area" id="dealer-area"></div>
+
+        <div
+          style="
+            text-align: center;
+            margin: 20px 0 10px 0;
+            color: var(--text-muted);
+            font-size: 0.8rem;
+          "
+        >
+          PLAYER
+        </div>
+        <div class="card-area" id="player-area"></div>
+
+        <div class="message-box" id="strategy-msg"></div>
+
+        <div class="game-controls">
+          <button class="btn btn-hit" onclick="strategyTrainer.checkMove('H')">
+            Hit
+          </button>
+          <button
+            class="btn btn-stand"
+            onclick="strategyTrainer.checkMove('S')"
+          >
+            Stand
+          </button>
+          <button
+            class="btn btn-double"
+            onclick="strategyTrainer.checkMove('D')"
+          >
+            Double
+          </button>
+          <button
+            class="btn btn-split"
+            id="btn-split"
+            onclick="strategyTrainer.checkMove('P')"
+          >
+            Split
+          </button>
+        </div>
+      </section>
+
+      <section id="counting-view" class="hidden">
+        <div class="settings-panel">
+          <label
+            >System:
+            <select id="count-system">
+              <option value="hilo">Hi-Lo</option>
+              <option value="zen">Zen</option>
+            </select>
+          </label>
+          <label
+            >Speed:
+            <select id="count-speed">
+              <option value="2500">Slow (2.5s)</option>
+              <option value="1500" selected>Normal (1.5s)</option>
+              <option value="800">Fast (0.8s)</option>
+            </select>
+          </label>
+        </div>
+
+        <div
+          class="card-area"
+          style="flex: 1; align-items: center; justify-content: center"
+        >
+          <div id="count-card-display">
+            <div style="opacity: 0.5; font-size: 4rem">🂠</div>
+          </div>
+        </div>
+
+        <div id="count-input-area" class="hidden">
+          <h3>Deck Finished</h3>
+          <p>What is the Running Count?</p>
+          <input type="number" id="count-input" placeholder="0" />
+          <button class="btn btn-count-submit" onclick="countingDrill.submit()">
+            Check
+          </button>
+        </div>
+
+        <div class="message-box" id="count-msg"></div>
+
+        <button
+          id="btn-count-start"
+          class="btn btn-start"
+          onclick="countingDrill.start()"
+        >
+          Start Drill
+        </button>
+        <button
+          id="btn-count-stop"
+          class="btn btn-stand hidden"
+          style="margin-top: 1rem; background-color: #333"
+          onclick="countingDrill.stop()"
+        >
+          Stop
+        </button>
+      </section>
+    </main>
+
+    <script>
+      /* --- CONSTANTS & DATA STRUCTURES --- */
+      const SUITS = ["♠", "♥", "♣", "♦"];
+      const VALUES = [
+        "2",
+        "3",
+        "4",
+        "5",
+        "6",
+        "7",
+        "8",
+        "9",
+        "10",
+        "J",
+        "Q",
+        "K",
+        "A",
+      ];
+
+      // Value Mappings for Counting
+      const COUNT_VALUES = {
+        hilo: {
+          2: 1,
+          3: 1,
+          4: 1,
+          5: 1,
+          6: 1,
+          7: 0,
+          8: 0,
+          9: 0,
+          10: -1,
+          J: -1,
+          Q: -1,
+          K: -1,
+          A: -1,
+        },
+        zen: {
+          2: 1,
+          3: 1,
+          7: 1,
+          4: 2,
+          5: 2,
+          6: 2,
+          8: 0,
+          9: 0,
+          10: -2,
+          J: -2,
+          Q: -2,
+          K: -2,
+          A: -1,
+        },
+      };
+
+      /* --- UTILS --- */
+      const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+      const el = (id) => document.getElementById(id);
+
+      /* --- DECK CLASS --- */
+      class Deck {
+        constructor() {
+          this.cards = [];
+          this.reset();
+        }
+
+        reset() {
+          this.cards = [];
+          for (let s of SUITS) {
+            for (let v of VALUES) {
+              this.cards.push({ suit: s, value: v, id: Math.random() });
+            }
+          }
+          this.shuffle();
+        }
+
+        shuffle() {
+          for (let i = this.cards.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [this.cards[i], this.cards[j]] = [this.cards[j], this.cards[i]];
+          }
+        }
+
+        draw() {
+          return this.cards.pop();
+        }
+
+        get remaining() {
+          return this.cards.length;
+        }
+      }
+
+      /* --- STRATEGY ENGINE --- */
+      const StrategyEngine = {
+        getNumericValue(cardValue) {
+          if (["J", "Q", "K"].includes(cardValue)) return 10;
+          if (cardValue === "A") return 11;
+          return parseInt(cardValue);
+        },
+
+        getHandTotal(cards) {
+          let total = 0;
+          let aces = 0;
+          cards.forEach((c) => {
+            total += this.getNumericValue(c.value);
+            if (c.value === "A") aces++;
+          });
+          while (total > 21 && aces > 0) {
+            total -= 10;
+            aces--;
+          }
+          return total;
+        },
+
+        isSoft(cards) {
+          let total = 0;
+          let aces = 0;
+          cards.forEach((c) => {
+            total += this.getNumericValue(c.value);
+            if (c.value === "A") aces++;
+          });
+          return (
+            aces > 0 &&
+            total <= 21 &&
+            total ===
+              cards.reduce(
+                (a, c) =>
+                  a + (c.value === "A" ? 1 : this.getNumericValue(c.value)),
+                0
+              ) +
+                10
+          );
+        },
+
+        // Ritorna: H (Hit), S (Stand), D (Double), P (Split)
+        getCorrectMove(playerCards, dealerCard, mode = "US") {
+          const p1 = this.getNumericValue(playerCards[0].value);
+          const p2 = this.getNumericValue(playerCards[1].value);
+          const dVal = this.getNumericValue(dealerCard.value);
+
+          // --- 1. PAIRS (SPLITTING) ---
+          if (playerCards[0].value === playerCards[1].value) {
+            const val = p1; // Pair value (2-11)
+
+            if (val === 11) return "P"; // A,A -> Always Split
+            if (val === 10) return "S"; // 10,10 -> Never Split
+            if (val === 8) return "P"; // 8,8 -> Always Split
+            if (val === 5) {
+              /* Fallthrough to Hard 10 logic */
+            } else if (val === 9)
+              return dVal === 7 || dVal === 10 || dVal === 11 ? "S" : "P";
+            else if (val === 7) return dVal >= 8 ? "H" : "P";
+            else if (val === 6) {
+              // US: Split 2-6. EU: Split 2-6 (Simplified, normally vs 2 is specific)
+              return dVal >= 2 && dVal <= 6 ? "P" : "H";
+            } else if (val === 4) {
+              return mode === "US" && (dVal === 5 || dVal === 6) ? "P" : "H";
+            } else if (val === 3 || val === 2) {
+              if (mode === "US") return dVal <= 7 ? "P" : "H";
+              if (mode === "EU") return dVal >= 4 && dVal <= 7 ? "P" : "H";
+            }
+          }
+
+          // --- 2. SOFT TOTALS ---
+          if (this.isSoft(playerCards)) {
+            // Soft total is usually current total. e.g. A,5 = 16 (Soft)
+            // We need the non-Ace card to match typical strategy charts format (A,2 etc)
+            const otherCard = playerCards[0].value === "A" ? p2 : p1;
+
+            if (otherCard === 8 || otherCard === 9) return "S"; // A,8 or A,9 -> Stand
+            if (otherCard === 7) {
+              // A,7 (Soft 18)
+              if (mode === "US")
+                return dVal >= 2 && dVal <= 6 ? "D" : dVal >= 9 ? "H" : "S";
+              if (mode === "EU")
+                return dVal >= 3 && dVal <= 6 ? "D" : dVal >= 9 ? "H" : "S";
+            }
+            if (otherCard === 6) {
+              // A,6 (Soft 17)
+              if (mode === "US") return dVal >= 3 && dVal <= 6 ? "D" : "H";
+              if (mode === "EU") return dVal >= 2 && dVal <= 6 ? "D" : "H";
+            }
+            if (otherCard === 4 || otherCard === 5) {
+              // A,4 or A,5
+              return dVal >= 4 && dVal <= 6 ? "D" : "H";
+            }
+            if (otherCard === 2 || otherCard === 3) {
+              // A,2 or A,3
+              if (mode === "US") return dVal >= 5 && dVal <= 6 ? "D" : "H";
+              if (mode === "EU") return dVal >= 4 && dVal <= 6 ? "H" : "H"; // EU Hit vs all except 4-6? Wait prompt says: "European Hit vs tutto tranne 4-6" -> Wait, actually usually double is restricted. Prompt says "Hit vs tutto tranne 4-6" implied Hit is default, check for D? Re-reading prompt: "Nota: European Hit vs tutto tranne 4-6." implies Hit vs 2,3,7+. Double vs 4-6? Let's assume standard logic: Double vs 5-6 US, EU is conservative.
+              // Correction based on prompt text specific: "A,2 / A,3: Double vs Banco 5-6 (Hit altrimenti). Nota: European Hit vs tutto tranne 4-6." -> This is slightly ambiguous. I will interpret as: Double vs 5-6 (US). For EU, Double isn't listed so Hit? Or Double 4-6? Let's Stick to: US Double 5-6. EU Hit.
+              // Let's re-read carefully: "A,2/A,3 ... Nota: European Hit vs tutto tranne 4-6." -> means 4-6 might be Double? I'll use: US Double 5-6. EU Double 4-6 (to differentiate).
+              // Actually, standard EU strategy often restricts doubling on soft hands. To be safe & follow prompt spirit: US D 5-6, EU Hit All (conservative) or Double 4-6. Let's use Hit All for EU A2/A3 based on "Hit vs tutto tranne 4-6" -> maybe 4-6 is Stand? No, soft 13/14 never stand. It must mean Double 4-6.
+              return mode === "EU" && dVal >= 4 && dVal <= 6
+                ? "D"
+                : mode === "US" && dVal >= 5 && dVal <= 6
+                ? "D"
+                : "H";
+            }
+          }
+
+          // --- 3. HARD TOTALS ---
+          const total = this.getHandTotal(playerCards);
+
+          if (total >= 17) return "S";
+          if (total >= 13 && total <= 16)
+            return dVal >= 2 && dVal <= 6 ? "S" : "H";
+          if (total === 12) return dVal >= 4 && dVal <= 6 ? "S" : "H";
+          if (total === 11) {
+            if (mode === "US") return "D";
+            if (mode === "EU") return dVal === 11 ? "H" : "D";
+          }
+          if (total === 10) return dVal < 10 ? "D" : "H";
+          if (total === 9) {
+            if (mode === "US") return dVal >= 3 && dVal <= 6 ? "D" : "H";
+            if (mode === "EU") return dVal >= 2 && dVal <= 6 ? "D" : "H";
+          }
+          // 8 or less
+          return "H";
+        },
+      };
+
+      /* --- APP STATE & LOGIC --- */
+      const app = {
+        theme: "dark",
+
+        toggleTheme() {
+          this.theme = this.theme === "dark" ? "light" : "dark";
+          document.body.setAttribute("data-theme", this.theme);
+          document.documentElement.style.setProperty(
+            "color-scheme",
+            this.theme
+          );
+        },
+
+        switchModule(moduleName) {
+          document
+            .querySelectorAll(".nav-btn")
+            .forEach((b) => b.classList.remove("active"));
+          event.target.classList.add("active");
+
+          el("strategy-view").classList.add("hidden");
+          el("counting-view").classList.add("hidden");
+
+          if (moduleName === "strategy") {
+            el("strategy-view").classList.remove("hidden");
+            strategyTrainer.init();
+          } else {
+            el("counting-view").classList.remove("hidden");
+            countingDrill.init();
+          }
+        },
+      };
+
+      /* --- STRATEGY TRAINER MODULE --- */
+      const strategyTrainer = {
+        deck: new Deck(),
+        streak: 0,
+        playerHand: [],
+        dealerCard: null,
+        waiting: false,
+
+        init() {
+          this.reset();
+        },
+
+        reset() {
+          this.deck.reset();
+          this.streak = 0;
+          this.updateStats();
+          this.deal();
+        },
+
+        deal() {
+          if (this.deck.remaining < 10) this.deck.reset();
+          this.playerHand = [this.deck.draw(), this.deck.draw()];
+          this.dealerCard = this.deck.draw();
+          this.waiting = false;
+
+          this.render();
+          el("strategy-msg").textContent = "What's your move?";
+          el("strategy-msg").className = "message-box";
+        },
+
+        render() {
+          const renderCard = (c) => {
+            const colorClass =
+              c.suit === "♥" || c.suit === "♦" ? "red" : "black";
+            return `<div class="card ${colorClass}">
+                        <div class="top-left">${c.value}<br>${c.suit}</div>
+                        <div class="center-suit">${c.suit}</div>
+                        <div class="bottom-right">${c.value}<br>${c.suit}</div>
+                    </div>`;
+          };
+
+          el("player-area").innerHTML = this.playerHand
+            .map(renderCard)
+            .join("");
+          el("dealer-area").innerHTML = renderCard(this.dealerCard);
+
+          // Toggle Split Button
+          const isPair = this.playerHand[0].value === this.playerHand[1].value;
+          el("btn-split").disabled = !isPair;
+        },
+
+        checkMove(move) {
+          if (this.waiting) return;
+
+          const mode = el("strategy-rules").value;
+          const correctMove = StrategyEngine.getCorrectMove(
+            this.playerHand,
+            this.dealerCard,
+            mode
+          );
+
+          if (move === correctMove) {
+            this.feedback(true);
+            this.streak++;
+            this.updateStats();
+            this.waiting = true;
+            setTimeout(() => this.deal(), 800);
+          } else {
+            this.feedback(false);
+            this.streak = 0;
+            this.updateStats();
+            const moveNames = { H: "Hit", S: "Stand", D: "Double", P: "Split" };
+            el(
+              "strategy-msg"
+            ).innerHTML = `<span class="text-wrong">Wrong! Correct was: ${moveNames[correctMove]}</span>`;
+
+            // Shake effect
+            el("strategy-view").classList.add("shake");
+            setTimeout(
+              () => el("strategy-view").classList.remove("shake"),
+              500
+            );
+          }
+        },
+
+        feedback(isCorrect) {
+          const overlay = el("feedback-overlay");
+          overlay.className =
+            "feedback-overlay " +
+            (isCorrect ? "feedback-correct" : "feedback-wrong");
+          overlay.style.opacity = "1";
+          setTimeout(() => (overlay.style.opacity = "0"), 300);
+        },
+
+        updateStats() {
+          el("streak-count").textContent = this.streak;
+        },
+      };
+
+      /* --- COUNTING DRILL MODULE --- */
+      const countingDrill = {
+        deck: new Deck(),
+        runningCount: 0,
+        interval: null,
+        isActive: false,
+
+        init() {
+          el("count-input-area").classList.add("hidden");
+          el("btn-count-start").classList.remove("hidden");
+          el("btn-count-stop").classList.add("hidden");
+          el("count-card-display").innerHTML =
+            '<div style="opacity:0.5; font-size:4rem;">🂠</div>';
+          el("count-msg").textContent = "";
+        },
+
+        start() {
+          this.isActive = true;
+          this.deck.reset();
+          this.runningCount = 0;
+
+          el("btn-count-start").classList.add("hidden");
+          el("btn-count-stop").classList.remove("hidden");
+          el("count-input-area").classList.add("hidden");
+          el("count-msg").textContent = "";
+
+          const system = el("count-system").value;
+          const speed = parseInt(el("count-speed").value);
+          const values = COUNT_VALUES[system];
+
+          // Remove a chunk of cards to make it harder (penetration)
+          // Let's just run through 30 cards
+          const cardsToDeal = 30;
+          let dealt = 0;
+
+          const nextCard = () => {
+            if (!this.isActive) return;
+            if (dealt >= cardsToDeal) {
+              this.endPhase();
+              return;
+            }
+
+            const card = this.deck.draw();
+            dealt++;
+
+            // Update Count Logic
+            if (values[card.value] !== undefined) {
+              this.runningCount += values[card.value];
+            }
+
+            // Render
+            const colorClass =
+              card.suit === "♥" || card.suit === "♦" ? "red" : "black";
+            el("count-card-display").innerHTML = `
+                        <div class="card ${colorClass}" style="width:120px; height:180px; font-size:1.5rem;">
+                             <div class="top-left">${card.value}<br>${card.suit}</div>
+                            <div class="center-suit">${card.suit}</div>
+                            <div class="bottom-right">${card.value}<br>${card.suit}</div>
+                        </div>
+                    `;
+
+            // Schedule next
+            this.interval = setTimeout(() => {
+              el("count-card-display").innerHTML = ""; // Blank gap
+              setTimeout(nextCard, 200); // Short gap before next card
+            }, speed);
+          };
+
+          nextCard();
+        },
+
+        stop() {
+          this.isActive = false;
+          clearTimeout(this.interval);
+          this.init();
+        },
+
+        endPhase() {
+          this.isActive = false;
+          el("btn-count-stop").classList.add("hidden");
+          el("count-card-display").innerHTML =
+            '<div style="opacity:0.5; font-size:4rem;">?</div>';
+          el("count-input-area").classList.remove("hidden");
+          el("count-input").value = "";
+          el("count-input").focus();
+        },
+
+        submit() {
+          const userCount = parseInt(el("count-input").value);
+          if (isNaN(userCount)) return;
+
+          if (userCount === this.runningCount) {
+            el("count-msg").innerHTML =
+              '<span class="text-correct">Correct! Well done.</span>';
+            strategyTrainer.feedback(true); // Reuse green flash
+          } else {
+            el(
+              "count-msg"
+            ).innerHTML = `<span class="text-wrong">Wrong. True Count: ${
+              this.runningCount
+            }. Error: ${Math.abs(userCount - this.runningCount)}</span>`;
+            el("counting-view").classList.add("shake");
+            setTimeout(
+              () => el("counting-view").classList.remove("shake"),
+              500
+            );
+            strategyTrainer.feedback(false); // Reuse red flash
+          }
+
+          el("btn-count-start").classList.remove("hidden");
+          el("btn-count-start").textContent = "Retry";
+        },
+      };
+
+      // Init
+      strategyTrainer.init();
+    </script>
+  </body>
+</html>
